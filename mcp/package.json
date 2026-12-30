@@ -4,7 +4,7 @@
   "description": "Turn your idle local Node.js into a safe, beginner-friendly AI script toolkit with plain-language risk reminders.",
   "type": "module",
   "bin": {
-    "usenode-mcp": "./src/index.js"
+    "usenode-mcp": "src/index.js"
   },
   "files": [
     "src",
