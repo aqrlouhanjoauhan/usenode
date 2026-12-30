@@ -1,1 +1,397 @@
-hello world!
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UseNode — Wish-based Coding for Everyone</title>
+    <meta name="description" content="Unlock the power of your local Node.js safely with wish-based coding." />
+    <style>
+        :root {
+            --bg: #05050a;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent-1: #38bdf8;
+            --accent-2: #818cf8;
+            --accent-3: #c084fc;
+            --card-bg: rgba(255, 255, 255, 0.035);
+            --card-border: rgba(255, 255, 255, 0.09);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* Ambient aurora background */
+        .bg-aurora {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(110px);
+            opacity: 0.42;
+            animation: float 16s ease-in-out infinite alternate;
+        }
+
+        .orb-1 {
+            width: 520px;
+            height: 520px;
+            background: radial-gradient(circle, var(--accent-1), transparent 70%);
+            top: -160px;
+            left: -120px;
+        }
+
+        .orb-2 {
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-2), transparent 70%);
+            bottom: -220px;
+            right: -140px;
+            animation-delay: -6s;
+        }
+
+        .orb-3 {
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, var(--accent-3), transparent 70%);
+            top: 38%;
+            left: 52%;
+            transform: translate(-50%, -50%);
+            opacity: 0.25;
+            animation-delay: -3s;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(40px, -30px) scale(1.08); }
+        }
+
+        /* Subtle grid overlay */
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background-image:
+                    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+            background-size: 64px 64px;
+            mask-image: radial-gradient(circle at center, black 35%, transparent 85%);
+            -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 85%);
+        }
+
+        .page {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 36px 24px 32px;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-3));
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.85);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+            font-size: 0.92rem;
+        }
+
+        .nav-links a {
+            color: var(--muted);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .nav-links a:hover {
+            color: var(--text);
+        }
+
+        /* Hero */
+        main {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 80px 0 64px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #cbd5e1;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(12px);
+            margin-bottom: 28px;
+        }
+
+        h1 {
+            font-size: clamp(2.6rem, 6.2vw, 4.8rem);
+            font-weight: 800;
+            line-height: 1.08;
+            letter-spacing: -0.04em;
+            margin-bottom: 26px;
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, var(--accent-1), var(--accent-2), var(--accent-3));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .lead {
+            max-width: 680px;
+            font-size: clamp(1.02rem, 1.8vw, 1.2rem);
+            line-height: 1.75;
+            color: var(--muted);
+            margin-bottom: 44px;
+        }
+
+        .lead strong {
+            color: #e2e8f0;
+            font-weight: 500;
+        }
+
+        /* Buttons */
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 56px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-size: 0.96rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        .btn-primary {
+            color: #05050a;
+            background: linear-gradient(135deg, #e0f2fe, #c7d2fe, #f3e8ff);
+            box-shadow: 0 0 32px rgba(129, 140, 248, 0.35);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 42px rgba(56, 189, 248, 0.55);
+        }
+
+        .btn-secondary {
+            color: var(--text);
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(12px);
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        /* Minimal 3-pill strip */
+        .pillars {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            width: 100%;
+            max-width: 820px;
+        }
+
+        .pillar {
+            padding: 22px 20px;
+            border-radius: 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(14px);
+            text-align: left;
+            transition: border-color 0.25s ease, transform 0.25s ease;
+        }
+
+        .pillar:hover {
+            border-color: rgba(129, 140, 248, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .pillar-title {
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .pillar-desc {
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: var(--muted);
+        }
+
+        /* Footer */
+        footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-top: 24px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            font-size: 0.86rem;
+            color: #64748b;
+        }
+
+        footer a {
+            color: #94a3b8;
+            text-decoration: none;
+            margin-left: 18px;
+            transition: color 0.2s ease;
+        }
+
+        footer a:hover {
+            color: var(--text);
+        }
+
+        @media (max-width: 720px) {
+            .pillars {
+                grid-template-columns: 1fr;
+            }
+            main {
+                padding: 56px 0 48px;
+            }
+            footer {
+                flex-direction: column;
+                text-align: center;
+            }
+            footer a {
+                margin: 0 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="bg-aurora">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+</div>
+<div class="grid-overlay"></div>
+
+<div class="page">
+    <header>
+        <div class="brand">
+            <span class="brand-dot"></span>
+            UseNode
+        </div>
+        <nav class="nav-links">
+            <a href="https://www.npmjs.com/package/usenode-mcp" target="_blank" rel="noopener">npm</a>
+            <a href="https://github.com/aqrlouhanjoauhan/usenode" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="badge">Wish-Based Coding · Powered by MCP</div>
+
+        <h1>
+            Unlock Your Idle<br />
+            <span class="gradient-text">Node.js Safely</span>
+        </h1>
+
+        <p class="lead">
+            You probably installed Node.js just for MCP—without realizing its power or trusting AI to code freely.
+            <strong>UseNode</strong> solves that.
+        </p>
+
+        <div class="actions">
+            <a class="btn btn-primary" href="https://www.npmjs.com/package/usenode-mcp" target="_blank" rel="noopener">
+                Get on npm
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/aqrlouhanjoauhan/usenode" target="_blank" rel="noopener">
+                View on GitHub
+            </a>
+        </div>
+
+        <section class="pillars">
+            <div class="pillar">
+                <div class="pillar-title">Wish-Based Coding</div>
+                <div class="pillar-desc">No coding background needed. Just describe what you want in plain language.</div>
+            </div>
+            <div class="pillar">
+                <div class="pillar-title">Review Before Writing</div>
+                <div class="pillar-desc">AI explains its code and flags risky actions first—nothing is saved until you agree.</div>
+            </div>
+            <div class="pillar">
+                <div class="pillar-title">Effortless to Run</div>
+                <div class="pillar-desc">Tell AI what goes in and what you want out. Get results right in chat.</div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div>© <span id="year"></span> UseNode.</div>
+        <div>
+            <a href="https://www.npmjs.com/package/usenode-mcp" target="_blank" rel="noopener">npm</a>
+            <a href="https://github.com/aqrlouhanjoauhan/usenode" target="_blank" rel="noopener">GitHub</a>
+        </div>
+    </footer>
+</div>
+
+<script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
