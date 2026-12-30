@@ -21,8 +21,6 @@ Add this to your MCP client configuration (Claude Desktop, Cursor, Cherry Studio
 }
 ```
 
-> **Local development:** If you cloned this repository and haven't used the npm package yet, point `command` to `"node"` and `args` to `["/path/to/usenode/mcp/src/index.js"]`.
-
 ## Key Ideas
 
 - **Wish-based coding:** Tell the AI what you need in everyday language—no programming skills required.
