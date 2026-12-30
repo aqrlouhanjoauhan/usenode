@@ -1,6 +1,6 @@
 {
   "name": "usenode-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn your idle local Node.js into a safe, beginner-friendly AI script toolkit with plain-language risk reminders.",
   "type": "module",
   "bin": {
@@ -13,6 +13,22 @@
   "scripts": {
     "start": "node src/index.js"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aqrlouhanjoauhan/usenode.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://usenode.pages.dev/",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "nodejs",
+    "vibe-coding",
+    "ai-tools",
+    "automation",
+    "no-code",
+    "model-context-protocol"
+  ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "latest",
     "zod": "^4.6.7"
