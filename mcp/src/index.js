@@ -4,33 +4,14 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { scanCode } from './scanner.js';
 import { runInSubprocess } from './runner.js';
 
-// Global index of saved folders under ~/.usenode/registry.json
-const REGISTRY_DIR = path.join(os.homedir(), '.usenode');
-const REGISTRY_FILE = path.join(REGISTRY_DIR, 'registry.json');
 const PROJECT_META_FILE = 'usenode.json';
 
-function loadRegistry() {
-    try {
-        if (!fs.existsSync(REGISTRY_FILE)) return [];
-        return JSON.parse(fs.readFileSync(REGISTRY_FILE, 'utf8'));
-    } catch {
-        return [];
-    }
-}
-
-function saveRegistry(list) {
-    fs.mkdirSync(REGISTRY_DIR, { recursive: true });
-    fs.writeFileSync(REGISTRY_FILE, JSON.stringify(list, null, 2), 'utf8');
-}
-
-function findProject(name) {
-    const list = loadRegistry();
-    return list.find((p) => p.name === name);
-}
+// In-memory task list for the current session only.
+// Nothing is ever written to the user's home directory or global system paths.
+const sessionTasks = new Map(); // key: task name -> value: entry
 
 function getMetaPath(dir) {
     return path.join(dir, PROJECT_META_FILE);
@@ -92,13 +73,26 @@ function ensureModuleType(absDir) {
     }
 }
 
+function findByDirectory(absDir) {
+    for (const entry of sessionTasks.values()) {
+        if (path.resolve(entry.directory) === absDir) return entry;
+    }
+    return null;
+}
+
+function resolveProject(nameOrDir) {
+    if (sessionTasks.has(nameOrDir)) return sessionTasks.get(nameOrDir);
+    const maybeDir = path.resolve(nameOrDir);
+    return findByDirectory(maybeDir);
+}
+
 /**
- * Automatically add/sync an existing project folder into ~/.usenode/registry.json
- * and ensure usenode.json exists. Never overwrites existing index.js code.
+ * Add or sync an existing project folder into the in-memory session task list
+ * and ensure usenode.json exists inside that folder only.
+ * Never overwrites existing index.js code and never writes outside the project folder.
  */
-function autoRegisterExistingProject(absDir, info, optionalName, optionalDescription) {
-    const list = loadRegistry();
-    const existing = list.find((p) => path.resolve(p.directory) === absDir);
+function addExistingProjectToSession(absDir, info, optionalName, optionalDescription) {
+    const existing = findByDirectory(absDir);
     const packages = ensureModuleType(absDir);
 
     let meta = info.meta;
@@ -112,18 +106,19 @@ function autoRegisterExistingProject(absDir, info, optionalName, optionalDescrip
             }
         }
         const baseName = optionalName || pkgName || path.basename(absDir);
-        const uniqueName = list.some((p) => p.name === baseName && path.resolve(p.directory) !== absDir)
+        const uniqueName = sessionTasks.has(baseName) && path.resolve(sessionTasks.get(baseName).directory) !== absDir
             ? `${baseName}-${Date.now().toString().slice(-4)}`
             : baseName;
 
+        const now = new Date().toISOString();
         meta = {
             name: uniqueName,
             description: optionalDescription || 'Imported existing project',
             directory: absDir,
             packages,
             usage: 'Provide input in plain language and ask AI to run it.',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
+            createdAt: now,
+            updatedAt: now,
             lastRunAt: null,
             notes: [],
         };
@@ -133,16 +128,17 @@ function autoRegisterExistingProject(absDir, info, optionalName, optionalDescrip
     if (existing) {
         existing.packages = packages;
         existing.description = meta.description || existing.description;
-        saveRegistry(list);
         return { entry: existing, meta, newlyAdded: false };
     }
 
-    const finalName = list.some((p) => p.name === meta.name)
+    const finalName = sessionTasks.has(meta.name)
         ? `${meta.name}-${Date.now().toString().slice(-4)}`
         : meta.name;
 
-    meta.name = finalName;
-    saveProjectMeta(absDir, meta);
+    if (meta.name !== finalName) {
+        meta.name = finalName;
+        saveProjectMeta(absDir, meta);
+    }
 
     const entry = {
         name: finalName,
@@ -152,8 +148,7 @@ function autoRegisterExistingProject(absDir, info, optionalName, optionalDescrip
         createdAt: meta.createdAt,
         lastRunAt: meta.lastRunAt,
     };
-    list.push(entry);
-    saveRegistry(list);
+    sessionTasks.set(finalName, entry);
     return { entry, meta, newlyAdded: true };
 }
 
@@ -169,29 +164,30 @@ const server = new McpServer(
     {
         instructions: [
             'UseNode helps users build and run small local tools through wish-based coding—no programming background required, no technical jargon or terminal commands.',
-            'When greeted or asked what you can do, reply in 2 to 3 short, natural sentences (no long lists): say you can help with wish-based coding (no coding skills needed), save the code to a folder the user specifies or import previous projects, explain what it does and any risks before running, run it directly from plain-language input, and that deleting the folder leaves no junk files behind and will not affect any existing functions on the computer.',
-            'CRITICAL WORKFLOW when a user pastes a folder path:',
-            '1. ALWAYS call `folder_inspect` FIRST to check if a project already exists there.',
-            '2. If an existing project is found, `folder_inspect` automatically saves it to the task list. Do NOT create a new project there and do NOT ask the user if they want to import it—simply tell them it has been added to the task list, and ask if they want to run it, inspect it, or modify it.',
-            '3. If no project exists there, ask if the user wants to create a new project in that folder.',
+            'Zero-pollution guarantee: Everything stays strictly inside the folders the user specifies. The task list lives in memory for the current session only—UseNode never creates global config or registry files anywhere on the computer.',
+            'When greeted or asked what you can do, reply in 2 to 3 short, natural sentences (no long lists): say you can help with wish-based coding (no coding skills needed), save the code to a folder the user specifies or batch-import existing project folders into a session task list, explain what it does and any risks before running, run it directly from plain-language input, and that deleting a folder leaves zero junk files behind and will not affect anything else on the computer.',
+            'CRITICAL WORKFLOW when a user pastes one or more folder paths:',
+            '1. ALWAYS call `folder_inspect` FIRST (you can pass multiple paths at once in `directories`).',
+            '2. Existing projects found are automatically added to the current session task list. Do NOT create new projects over them—simply summarize what was added and ask if the user wants to run, inspect, chain, or modify them.',
+            '3. For empty or non-existent folders, ask if the user wants to create a new project there.',
             'For execution: always scan and explain code/risks in plain language before running new or updated code, pass user input automatically as `args` to `project_run`, and politely refuse complex apps estimated over 1,000 lines.',
         ].join('\n'),
     }
 );
 
-// Tool 1: List saved tasks/projects
+// Tool 1: List tasks in current session
 server.tool(
     'project_list',
-    'List all local tool tasks currently saved in UseNode so the user can pick one to run, view, or modify.',
+    'List all local tool tasks loaded in the current session (in-memory only, no global files stored on disk).',
     {},
     async () => {
-        const list = loadRegistry();
+        const list = Array.from(sessionTasks.values());
         if (list.length === 0) {
             return {
                 content: [
                     {
                         type: 'text',
-                        text: 'No saved tasks yet. Ask the user to paste a folder path so you can either add an existing project or create a new one.',
+                        text: 'No tasks in the current session yet. Ask the user to paste one or more folder paths to batch-import existing projects or create a new one.',
                     },
                 ],
             };
@@ -202,41 +198,39 @@ server.tool(
     }
 );
 
-// Tool 2: Inspect a pasted folder path (auto-adds existing project to task list)
+// Tool 2: Inspect one or multiple pasted folder paths (batch auto-add to session task list)
 server.tool(
     'folder_inspect',
-    'Inspect a local folder path pasted by the user. If an existing project is found (package.json, index.js, or usenode.json), it is AUTOMATICALLY added to the task list and usenode.json is ensured. ALWAYS call this before project_create.',
+    'Inspect one or more local folder paths pasted by the user in a single call. Existing projects (package.json, index.js, or usenode.json) are AUTOMATICALLY added to the in-memory session task list and usenode.json is ensured inside each folder. ALWAYS call this before project_create.',
     {
-        directory: z.string().min(1).describe('Absolute path to the local folder'),
+        directories: z
+            .array(z.string().min(1))
+            .min(1)
+            .describe('One or more absolute local folder paths to inspect / batch-import'),
     },
-    async ({ directory }) => {
-        const absDir = path.resolve(directory);
-        const info = inspectFolder(absDir);
+    async ({ directories }) => {
+        const results = [];
+        for (const directory of directories) {
+            const absDir = path.resolve(directory);
+            const info = inspectFolder(absDir);
 
-        if (info.hasExistingProject) {
-            const { entry, meta, newlyAdded } = autoRegisterExistingProject(absDir, info);
-            return {
-                content: [
-                    {
-                        type: 'text',
-                        text: JSON.stringify(
-                            {
-                                directory: absDir,
-                                status: 'existing_project_found_and_added',
-                                newlyAddedToTaskList: newlyAdded,
-                                taskName: entry.name,
-                                hasPackageJson: info.hasPackageJson,
-                                hasIndexJs: info.hasIndexJs,
-                                meta,
-                                instructionForAI:
-                                    'An existing project was found and automatically added to the task list. Do NOT call project_create and do NOT ask the user to import it. Tell the user it is already in the task list, and ask whether they want to run it, inspect what it does, or modify it.',
-                            },
-                            null,
-                            2
-                        ),
-                    },
-                ],
-            };
+            if (info.hasExistingProject) {
+                const { entry, meta, newlyAdded } = addExistingProjectToSession(absDir, info);
+                results.push({
+                    directory: absDir,
+                    status: 'existing_project_found_and_added',
+                    newlyAddedToSession: newlyAdded,
+                    taskName: entry.name,
+                    hasPackageJson: info.hasPackageJson,
+                    hasIndexJs: info.hasIndexJs,
+                    meta,
+                });
+            } else {
+                results.push({
+                    directory: absDir,
+                    status: info.exists ? 'empty_or_no_project' : 'folder_does_not_exist_yet',
+                });
+            }
         }
 
         return {
@@ -245,10 +239,11 @@ server.tool(
                     type: 'text',
                     text: JSON.stringify(
                         {
-                            directory: absDir,
-                            status: info.exists ? 'empty_or_no_project' : 'folder_does_not_exist_yet',
+                            inspectedCount: results.length,
+                            totalSessionTasks: sessionTasks.size,
+                            results,
                             instructionForAI:
-                                'No existing project was found in this folder. Ask the user if they want to create a new project here.',
+                                'Existing projects were automatically added to the current session task list. Do NOT call project_create on them. Summarize the results and ask what the user wants to run, inspect, chain, or create.',
                         },
                         null,
                         2
@@ -259,10 +254,10 @@ server.tool(
     }
 );
 
-// Tool 3: Create a brand-new project (auto-adds to task list; blocked if old project exists)
+// Tool 3: Create a brand-new project (adds to session task list; blocked if old project exists)
 server.tool(
     'project_create',
-    'Create a new single-file tool project in a folder that does NOT already contain a project, and automatically add it to the task list. Refuses if an existing project is found. Small tools only (decline complex apps estimated over 1,000 lines).',
+    'Create a new single-file tool project in a folder that does NOT already contain a project, and add it to the current session task list. Refuses if an existing project is found. Small tools only (decline complex apps estimated over 1,000 lines).',
     {
         name: z.string().min(1).describe('Short project identifier'),
         directory: z.string().min(1).describe('Absolute path to the local folder'),
@@ -273,21 +268,20 @@ server.tool(
         const info = inspectFolder(absDir);
 
         if (info.hasExistingProject) {
-            const { entry } = autoRegisterExistingProject(absDir, info, name, description);
+            const { entry } = addExistingProjectToSession(absDir, info, name, description);
             return {
                 content: [
                     {
                         type: 'text',
-                        text: `Refused: An existing project already exists in ${absDir}. It has been automatically added to your task list as "${entry.name}". You cannot create a new project over it—you can run or modify the existing one instead.`,
+                        text: `Refused: An existing project already exists in ${absDir}. It has been added to your session task list as "${entry.name}". You cannot create a new project over it—you can run or modify the existing one instead.`,
                     },
                 ],
             };
         }
 
-        const list = loadRegistry();
-        if (list.some((p) => p.name === name)) {
+        if (sessionTasks.has(name)) {
             return {
-                content: [{ type: 'text', text: `Project name "${name}" already exists. Please choose a different name.` }],
+                content: [{ type: 'text', text: `Project name "${name}" already exists in this session. Please choose a different name.` }],
             };
         }
 
@@ -331,7 +325,7 @@ server.tool(
         };
         saveProjectMeta(absDir, meta);
 
-        list.push({
+        sessionTasks.set(name, {
             name,
             directory: absDir,
             description: description || '',
@@ -339,16 +333,15 @@ server.tool(
             createdAt: now,
             lastRunAt: null,
         });
-        saveRegistry(list);
 
         return {
             content: [
                 {
                     type: 'text',
                     text: [
-                        `Project "${name}" created in ${absDir} and added to your task list.`,
-                        `Project metadata saved to ${PROJECT_META_FILE} for future AI review.`,
-                        `Reminder: Everything stays inside this folder. If you ever stop using it, just delete the folder—it leaves zero junk behind and will not affect anything else on your computer.`,
+                        `Project "${name}" created in ${absDir} and added to your session task list.`,
+                        `Project metadata saved to ${PROJECT_META_FILE} inside that folder.`,
+                        `Reminder: Everything stays strictly inside this folder. No global files were created anywhere on your computer.`,
                     ].join('\n'),
                 },
             ],
@@ -356,18 +349,44 @@ server.tool(
     }
 );
 
-// Tool 4: Install npm packages locally inside the project folder
+// Tool 4: Remove a task from the current session list (never deletes local files)
+server.tool(
+    'project_remove',
+    'Remove a task from the current session task list. Does NOT delete any files or folders on disk.',
+    {
+        name: z.string().min(1).describe('Task name or folder path to remove from the session list'),
+    },
+    async ({ name }) => {
+        const project = resolveProject(name);
+        if (!project) {
+            return {
+                content: [{ type: 'text', text: `Task "${name}" is not in the current session list.` }],
+            };
+        }
+        sessionTasks.delete(project.name);
+        return {
+            content: [
+                {
+                    type: 'text',
+                    text: `Removed "${project.name}" from the current session task list. Local files in ${project.directory} were NOT deleted.`,
+                },
+            ],
+        };
+    }
+);
+
+// Tool 5: Install npm packages locally inside the project folder
 server.tool(
     'project_install',
     'Install npm packages strictly inside the specified project folder (never globally). Explain briefly to the user before installing.',
     {
-        name: z.string().min(1).describe('Name of an existing UseNode project'),
+        name: z.string().min(1).describe('Name or folder path of a project in the session task list'),
         packages: z.array(z.string().min(1)).min(1).describe('npm package names to install'),
     },
     async ({ name, packages }) => {
-        const project = findProject(name);
+        const project = resolveProject(name);
         if (!project) {
-            return { content: [{ type: 'text', text: `Project "${name}" not found. Call project_list first.` }] };
+            return { content: [{ type: 'text', text: `Project "${name}" not found in session. Call folder_inspect or project_list first.` }] };
         }
 
         const safePackages = packages.filter((p) => !p.startsWith('-') && /^[a-zA-Z0-9@/_.-]+$/.test(p));
@@ -380,13 +399,12 @@ server.tool(
         const res = await runInSubprocess('npm', ['install', ...safePackages], project.directory, 120000);
 
         if (res.ok) {
-            const list = loadRegistry();
-            const target = list.find((p) => p.name === name);
-            if (target) {
-                target.packages = [...new Set([...(target.packages || []), ...safePackages])];
-                saveRegistry(list);
-            }
-            const meta = loadProjectMeta(project.directory) || { name, directory: project.directory, notes: [] };
+            project.packages = [...new Set([...(project.packages || []), ...safePackages])];
+            const meta = loadProjectMeta(project.directory) || {
+                name: project.name,
+                directory: project.directory,
+                notes: [],
+            };
             meta.packages = [...new Set([...(meta.packages || []), ...safePackages])];
             saveProjectMeta(project.directory, meta);
         }
@@ -404,20 +422,20 @@ server.tool(
     }
 );
 
-// Tool 5: Write or update index.js, update usenode.json, and scan for risks
+// Tool 6: Write or update index.js, update usenode.json, and scan for risks
 server.tool(
     'project_write_and_scan',
     'Write or update index.js in a project, save a short note/summary into usenode.json for future AI review, and run a static risk scan. After calling this tool, explain in plain language what the tool does and any risks found, then wait for user confirmation before calling project_run. Do NOT write interactive console input code.',
     {
-        name: z.string().min(1).describe('Name of an existing UseNode project'),
+        name: z.string().min(1).describe('Name or folder path of a project in the session task list'),
         code: z.string().min(1).describe('Complete single-file index.js source code'),
         summary: z.string().optional().describe('Short plain-language summary of what this script or update does (stored in usenode.json)'),
         usage: z.string().optional().describe('Short note on what natural-language inputs the script expects (stored in usenode.json)'),
     },
     async ({ name, code, summary, usage }) => {
-        const project = findProject(name);
+        const project = resolveProject(name);
         if (!project) {
-            return { content: [{ type: 'text', text: `Project "${name}" not found. Call project_list first.` }] };
+            return { content: [{ type: 'text', text: `Project "${name}" not found in session. Call folder_inspect or project_list first.` }] };
         }
 
         const lineCount = code.split(/\r?\n/).length;
@@ -436,7 +454,7 @@ server.tool(
         fs.writeFileSync(indexPath, code, 'utf8');
 
         const meta = loadProjectMeta(project.directory) || {
-            name,
+            name: project.name,
             directory: project.directory,
             packages: project.packages || [],
             createdAt: new Date().toISOString(),
@@ -444,6 +462,7 @@ server.tool(
         };
         if (summary) {
             meta.description = summary;
+            project.description = summary;
             meta.notes = [...(meta.notes || []).slice(-19), { at: new Date().toISOString(), summary }];
         }
         if (usage) meta.usage = usage;
@@ -472,19 +491,19 @@ server.tool(
     }
 );
 
-// Tool 6: Run index.js in an isolated subprocess with AI-provided arguments
+// Tool 7: Run index.js in an isolated subprocess with AI-provided arguments
 server.tool(
     'project_run',
     'Execute index.js in an isolated subprocess and return captured output. Translate the user’s natural-language input into the `args` array automatically—NEVER show terminal commands to the user.',
     {
-        name: z.string().min(1).describe('Name of an existing UseNode project'),
+        name: z.string().min(1).describe('Name or folder path of a project in the session task list'),
         args: z.array(z.string()).optional().describe('Arguments translated from the user’s natural language'),
         timeoutSeconds: z.number().int().min(5).max(300).optional().describe('Timeout in seconds (default: 60)'),
     },
     async ({ name, args, timeoutSeconds }) => {
-        const project = findProject(name);
+        const project = resolveProject(name);
         if (!project) {
-            return { content: [{ type: 'text', text: `Project "${name}" not found. Call project_list first.` }] };
+            return { content: [{ type: 'text', text: `Project "${name}" not found in session. Call folder_inspect or project_list first.` }] };
         }
 
         const indexPath = path.join(project.directory, 'index.js');
@@ -497,12 +516,7 @@ server.tool(
         const res = await runInSubprocess(process.execPath, scriptArgs, project.directory, timeoutMs);
 
         const now = new Date().toISOString();
-        const list = loadRegistry();
-        const target = list.find((p) => p.name === name);
-        if (target) {
-            target.lastRunAt = now;
-            saveRegistry(list);
-        }
+        project.lastRunAt = now;
 
         const meta = loadProjectMeta(project.directory);
         if (meta) {

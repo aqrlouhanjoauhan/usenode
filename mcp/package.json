@@ -1,6 +1,6 @@
 {
   "name": "usenode-mcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Turn your idle local Node.js into a safe, beginner-friendly AI script toolkit with plain-language risk reminders.",
   "type": "module",
   "bin": {
