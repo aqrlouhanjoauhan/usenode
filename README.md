@@ -15,7 +15,7 @@ Add this to your MCP client configuration (Claude Desktop, Cursor, Cherry Studio
   "mcpServers": {
     "usenode": {
       "command": "npx",
-      "args": ["-y", "usenode-mcp"]
+      "args": ["-y", "usenode-mcp@latest"]
     }
   }
 }
@@ -25,7 +25,7 @@ Add this to your MCP client configuration (Claude Desktop, Cursor, Cherry Studio
 
 - **Wish-based coding:** Tell the AI what you need in everyday language—no programming skills required.
 - **Zero junk left behind:** Every tool lives inside a folder you choose. Delete the folder anytime, and it leaves no junk files behind or affects anything else on your computer.
-- **Plain-language review:** Before anything runs, the AI explains what the script does and points out any sensitive actions.
+- **Plain-language review:** Before anything runs, the AI explains the `index.js` script and runs runtime checks for risky actions.
 - **Natural-language input & chaining:** Just provide your inputs in chat, get results directly, and even chain multiple small tools together.
 
 ## Links
@@ -35,6 +35,4 @@ Add this to your MCP client configuration (Claude Desktop, Cursor, Cherry Studio
 
 ## License
 
-This project is open source and licensed under the [MIT License](../LICENSE) © 2026 UseNode.
-
-You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software under the terms of the license. The software is provided "as is", without warranty of any kind.
+Licensed under the [MIT License](./LICENSE) © 2026 UseNode.

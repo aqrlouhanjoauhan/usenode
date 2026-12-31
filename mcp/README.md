@@ -55,6 +55,4 @@ Add `usenode-mcp` to your MCP client configuration (Claude Desktop, Cursor, Cher
 
 ## License
 
-This project is open source and licensed under the [MIT License](./LICENSE) © 2026 UseNode.
-
-You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software under the terms of the license. The software is provided "as is", without warranty of any kind.
+This project is open source and licensed under the [MIT License](../LICENSE) © 2026 UseNode.
