@@ -15,7 +15,7 @@ Add this to your MCP client configuration (Claude Desktop, Cursor, Cherry Studio
   "mcpServers": {
     "usenode": {
       "command": "npx",
-      "args": ["-y", "usenode-mcp@latest"]
+      "args": ["-y", "usenode-mcp"]
     }
   }
 }

@@ -132,22 +132,6 @@
             box-shadow: 0 0 18px rgba(56, 189, 248, 0.85);
         }
 
-        .nav-links {
-            display: flex;
-            gap: 20px;
-            font-size: 0.92rem;
-        }
-
-        .nav-links a {
-            color: var(--muted);
-            text-decoration: none;
-            transition: color 0.2s ease;
-        }
-
-        .nav-links a:hover {
-            color: var(--text);
-        }
-
         /* Hero */
         main {
             display: flex;
@@ -207,7 +191,7 @@
             flex-wrap: wrap;
             justify-content: center;
             gap: 16px;
-            margin-bottom: 56px;
+            margin-bottom: 44px;
         }
 
         .btn {
@@ -243,6 +227,55 @@
         .btn-secondary:hover {
             transform: translateY(-2px);
             background: rgba(255, 255, 255, 0.08);
+        }
+
+        /* MCP Config Block */
+        .config-card {
+            width: 100%;
+            max-width: 520px;
+            margin-bottom: 48px;
+            border-radius: 16px;
+            background: rgba(10, 10, 20, 0.72);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(14px);
+            text-align: left;
+            overflow: hidden;
+        }
+
+        .config-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+            font-size: 0.76rem;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(129, 140, 248, 0.45);
+        }
+
+        .config-card pre {
+            margin: 0;
+            padding: 16px 20px;
+            overflow-x: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.86rem;
+            line-height: 1.6;
+            color: #e2e8f0;
         }
 
         /* Minimal 3-pill strip */
@@ -287,23 +320,11 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            justify-content: space-between;
-            gap: 12px;
+            justify-content: center;
             padding-top: 24px;
             border-top: 1px solid rgba(255, 255, 255, 0.07);
             font-size: 0.86rem;
             color: #64748b;
-        }
-
-        footer a {
-            color: #94a3b8;
-            text-decoration: none;
-            margin-left: 18px;
-            transition: color 0.2s ease;
-        }
-
-        footer a:hover {
-            color: var(--text);
         }
 
         @media (max-width: 720px) {
@@ -314,11 +335,7 @@
                 padding: 56px 0 48px;
             }
             footer {
-                flex-direction: column;
                 text-align: center;
-            }
-            footer a {
-                margin: 0 10px;
             }
         }
     </style>
@@ -337,10 +354,6 @@
             <span class="brand-dot"></span>
             UseNode
         </div>
-        <nav class="nav-links">
-            <a href="https://www.npmjs.com/package/usenode-mcp" target="_blank" rel="noopener">npm</a>
-            <a href="https://github.com/aqrlouhanjoauhan/usenode" target="_blank" rel="noopener">GitHub</a>
-        </nav>
     </header>
 
     <main>
@@ -365,6 +378,21 @@
             </a>
         </div>
 
+        <div class="config-card">
+            <div class="config-header">
+                <span>MCP Configuration (JSON)</span>
+                <button class="copy-btn" id="copyBtn" type="button">Copy</button>
+            </div>
+            <pre><code id="mcpConfig">{
+  "mcpServers": {
+    "usenode": {
+      "command": "npx",
+      "args": ["-y", "usenode-mcp"]
+    }
+  }
+}</code></pre>
+        </div>
+
         <section class="pillars">
             <div class="pillar">
                 <div class="pillar-title">Wish-Based Coding</div>
@@ -383,15 +411,22 @@
 
     <footer>
         <div>© <span id="year"></span> UseNode.</div>
-        <div>
-            <a href="https://www.npmjs.com/package/usenode-mcp" target="_blank" rel="noopener">npm</a>
-            <a href="https://github.com/aqrlouhanjoauhan/usenode" target="_blank" rel="noopener">GitHub</a>
-        </div>
     </footer>
 </div>
 
 <script>
     document.getElementById('year').textContent = new Date().getFullYear();
+
+    const copyBtn = document.getElementById('copyBtn');
+    const mcpConfig = document.getElementById('mcpConfig').textContent;
+    copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(mcpConfig).then(() => {
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => {
+                copyBtn.textContent = 'Copy';
+            }, 1800);
+        });
+    });
 </script>
 </body>
 </html>
